@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+
+<head th:replace="~{fragments/layout :: head('Products')}"></head>
+
+<body>
+<div class="app-wrapper">
+    <aside th:replace="~{fragments/layout :: sidebar(${activePage})}"></aside>
+
+    <main class="main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2 class="fw-bold mb-0">Products</h2>
+                <p class="text-muted mb-0">Manage your catalog, pricing, and stock levels</p>
+            </div>
+            <a th:href="@{/products/new}" class="btn btn-primary" sec:authorize="hasRole('ADMIN')">
+                <i class="bi bi-plus-lg me-1"></i> Add Product
+            </a>
+        </div>
+
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <!-- Filter Bar -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <form th:action="@{/products}" method="get" class="row g-3 align-items-end">
+                    <div class="col-md-4">
+                        <label for="keyword" class="form-label small fw-semibold">Search</label>
+                        <input type="text" id="keyword" name="keyword" class="form-control"
+                               placeholder="Name or SKU..." th:value="${keyword}">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="categoryId" class="form-label small fw-semibold">Category</label>
+                        <select id="categoryId" name="categoryId" class="form-select">
+                            <option value="">All Categories</option>
+                            <option th:each="cat : ${categories}"
+                                    th:value="${cat.id}"
+                                    th:text="${cat.name}"
+                                    th:selected="${selectedCategoryId != null and selectedCategoryId == cat.id}">
+                            </option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" id="includeInactive"
+                                   name="includeInactive" value="true" th:checked="${includeInactive}">
+                            <label class="form-check-label small" for="includeInactive">
+                                Show inactive products
+                            </label>
+                        </div>
+                    </div>
+                    <div class="col-md-2 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-search"></i> Filter
+                        </button>
+                        <a th:href="@{/products}" class="btn btn-outline-secondary" title="Reset filters">
+                            <i class="bi bi-x-lg"></i>
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Products Table -->
+        <div class="card">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th>SKU</th>
+                            <th>Product</th>
+                            <th>Category</th>
+                            <th class="text-end">Price</th>
+                            <th class="text-center">Stock</th>
+                            <th class="text-center">Status</th>
+                            <th class="text-end" sec:authorize="hasRole('ADMIN')">Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(products)}">
+                            <td colspan="7" class="text-center text-muted py-4">
+                                No products found matching your criteria.
+                            </td>
+                        </tr>
+                        <tr th:each="p : ${products}" th:classappend="${!p.active} ? 'table-secondary text-muted'">
+                            <td class="fw-semibold" th:text="${p.sku}">SKU-001</td>
+                            <td>
+                                <div class="fw-semibold" th:text="${p.name}">Product Name</div>
+                                <small class="text-muted" th:text="${p.description}">Description</small>
+                            </td>
+                            <td>
+                                <span class="badge bg-light text-dark border" th:text="${p.category.name}">Category</span>
+                            </td>
+                            <td class="text-end fw-semibold">
+                                $<span th:text="${#numbers.formatDecimal(p.unitPrice, 1, 2)}">0.00</span>
+                            </td>
+                            <td class="text-center">
+                                <span class="fw-bold" th:text="${p.stockQuantity}">0</span>
+                                <small class="text-muted d-block">min: <span th:text="${p.minStockThreshold}">5</span></small>
+                            </td>
+                            <td class="text-center">
+                                <span th:if="${!p.active}" class="badge bg-secondary">Inactive</span>
+                                <th:block th:if="${p.active}">
+                                    <span th:if="${p.stockStatus == 'IN_STOCK'}" class="badge bg-success">In Stock</span>
+                                    <span th:if="${p.stockStatus == 'LOW_STOCK'}" class="badge bg-warning text-dark">Low Stock</span>
+                                    <span th:if="${p.stockStatus == 'OUT_OF_STOCK'}" class="badge bg-danger">Out of Stock</span>
+                                </th:block>
+                            </td>
+                            <td class="text-end" sec:authorize="hasRole('ADMIN')">
+                                <div class="d-inline-flex gap-1">
+                                    <a th:href="@{/products/edit/{id}(id=${p.id})}"
+                                       class="btn btn-sm btn-outline-primary" title="Edit">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <form th:if="${p.active}" th:action="@{/products/deactivate/{id}(id=${p.id})}"
+                                          method="post" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Deactivate">
+                                            <i class="bi bi-archive"></i>
+                                        </button>
+                                    </form>
+                                    <form th:if="${!p.active}" th:action="@{/products/activate/{id}(id=${p.id})}"
+                                          method="post" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-outline-success" title="Reactivate">
+                                            <i class="bi bi-arrow-counterclockwise"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

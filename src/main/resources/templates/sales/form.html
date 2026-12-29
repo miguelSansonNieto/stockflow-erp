@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<head th:replace="~{fragments/layout :: head('New Sale')}"></head>
+
+<body>
+<div class="app-wrapper">
+    <aside th:replace="~{fragments/layout :: sidebar(${activePage})}"></aside>
+
+    <main class="main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2 class="fw-bold mb-0">New Sale</h2>
+                <p class="text-muted mb-0">Add products to the ticket; stock is deducted automatically on submit</p>
+            </div>
+            <a th:href="@{/sales}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i> Back to Sales
+            </a>
+        </div>
+
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <div th:if="${#lists.isEmpty(availableProducts)}" class="alert alert-warning">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+            There are no active products with available stock. Please restock inventory in
+            <a th:href="@{/stock}" class="alert-link">Stock Movements</a> first.
+        </div>
+
+        <div class="card" th:unless="${#lists.isEmpty(availableProducts)}">
+            <div class="card-body p-4">
+                <form th:action="@{/sales/create}" method="post" id="saleForm">
+                    <div class="mb-4" style="max-width: 420px;">
+                        <label for="customerName" class="form-label fw-semibold">Customer Name (optional)</label>
+                        <input type="text" id="customerName" name="customerName" class="form-control"
+                               placeholder="Walk-in Customer">
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0">Line Items</h6>
+                        <button type="button" id="addRowBtn" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-plus-lg me-1"></i> Add Product Line
+                        </button>
+                    </div>
+
+                    <div class="table-responsive mb-3">
+                        <table class="table align-middle mb-0">
+                            <thead class="table-light">
+                            <tr>
+                                <th style="width: 46%;">Product *</th>
+                                <th style="width: 14%;" class="text-center">Quantity *</th>
+                                <th style="width: 16%;" class="text-end">Unit Price</th>
+                                <th style="width: 16%;" class="text-end">Subtotal</th>
+                                <th style="width: 8%;" class="text-center"></th>
+                            </tr>
+                            </thead>
+                            <tbody id="saleItemsBody">
+                            <tr class="sale-row">
+                                <td>
+                                    <select name="productId" class="form-select product-select" required>
+                                        <option value="">-- Select a product --</option>
+                                        <option th:each="p : ${availableProducts}"
+                                                th:value="${p.id}"
+                                                th:attr="data-price=${p.unitPrice}, data-stock=${p.stockQuantity}"
+                                                th:text="${p.sku + ' - ' + p.name + ' ($' + #numbers.formatDecimal(p.unitPrice, 1, 2) + ' | Stock: ' + p.stockQuantity + ')'}">
+                                        </option>
+                                    </select>
+                                </td>
+                                <td>
+                                    <input type="number" name="quantity" class="form-control text-center qty-input"
+                                           min="1" value="1" required>
+                                </td>
+                                <td class="text-end text-muted unit-price">$0.00</td>
+                                <td class="text-end fw-semibold row-subtotal">$0.00</td>
+                                <td class="text-center">
+                                    <button type="button" class="btn btn-sm btn-outline-danger remove-row-btn"
+                                            title="Remove row" disabled>
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="d-flex justify-content-end align-items-center border-top pt-3 mt-2">
+                        <div class="text-end me-4">
+                            <div class="small text-muted text-uppercase fw-semibold">Estimated Total</div>
+                            <div class="fs-3 fw-bold text-primary" id="grandTotal">$0.00</div>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="bi bi-check-lg me-1"></i> Complete Sale
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+
+<script>
+    (function () {
+        const tbody = document.getElementById('saleItemsBody');
+        const addRowBtn = document.getElementById('addRowBtn');
+        const grandTotalEl = document.getElementById('grandTotal');
+        if (!tbody || !addRowBtn || !grandTotalEl) return;
+
+        function updateTotals() {
+            let total = 0;
+            const rows = tbody.querySelectorAll('.sale-row');
+            rows.forEach(row => {
+                const select = row.querySelector('.product-select');
+                const qtyInput = row.querySelector('.qty-input');
+                const unitPriceCell = row.querySelector('.unit-price');
+                const subtotalCell = row.querySelector('.row-subtotal');
+                const removeBtn = row.querySelector('.remove-row-btn');
+
+                const option = select.options[select.selectedIndex];
+                const price = parseFloat(option && option.dataset.price ? option.dataset.price : '0') || 0;
+                const stock = parseInt(option && option.dataset.stock ? option.dataset.stock : '0', 10) || 0;
+                const qty = Math.max(0, parseInt(qtyInput.value, 10) || 0);
+
+                if (stock > 0) {
+                    qtyInput.max = stock;
+                } else {
+                    qtyInput.removeAttribute('max');
+                }
+
+                const subtotal = price * qty;
+                unitPriceCell.textContent = '$' + price.toFixed(2);
+                subtotalCell.textContent = '$' + subtotal.toFixed(2);
+                removeBtn.disabled = rows.length === 1;
+                total += subtotal;
+            });
+
+            grandTotalEl.textContent = '$' + total.toFixed(2);
+        }
+
+        tbody.addEventListener('change', updateTotals);
+        tbody.addEventListener('input', updateTotals);
+
+        tbody.addEventListener('click', function (e) {
+            const btn = e.target.closest('.remove-row-btn');
+            if (!btn) return;
+            const rows = tbody.querySelectorAll('.sale-row');
+            if (rows.length > 1) {
+                btn.closest('.sale-row').remove();
+                updateTotals();
+            }
+        });
+
+        addRowBtn.addEventListener('click', function () {
+            const templateRow = tbody.querySelector('.sale-row');
+            const newRow = templateRow.cloneNode(true);
+            newRow.querySelector('.product-select').selectedIndex = 0;
+            const qtyInput = newRow.querySelector('.qty-input');
+            qtyInput.value = 1;
+            qtyInput.removeAttribute('max');
+            newRow.querySelector('.unit-price').textContent = '$0.00';
+            newRow.querySelector('.row-subtotal').textContent = '$0.00';
+            tbody.appendChild(newRow);
+            updateTotals();
+        });
+
+        updateTotals();
+    })();
+</script>
+</body>
+</html>

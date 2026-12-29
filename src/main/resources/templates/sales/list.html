@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<head th:replace="~{fragments/layout :: head('Sales')}"></head>
+
+<body>
+<div class="app-wrapper">
+    <aside th:replace="~{fragments/layout :: sidebar(${activePage})}"></aside>
+
+    <main class="main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2 class="fw-bold mb-0">Sales</h2>
+                <p class="text-muted mb-0">View recorded sales history and create new transactions</p>
+            </div>
+            <a th:href="@{/sales/new}" class="btn btn-primary">
+                <i class="bi bi-cart-plus me-1"></i> New Sale
+            </a>
+        </div>
+
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <!-- Summary KPI Row -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <div class="card kpi-card p-3">
+                    <div class="text-muted small text-uppercase fw-semibold">Total Transactions</div>
+                    <div class="fs-2 fw-bold text-dark mt-1" th:text="${#lists.size(sales)}">0</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card kpi-card p-3">
+                    <div class="text-muted small text-uppercase fw-semibold">Total Revenue</div>
+                    <div class="fs-2 fw-bold text-success mt-1">
+                        $<span th:text="${#numbers.formatDecimal(totalRevenue, 1, 2)}">0.00</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sales History Table -->
+        <div class="card">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th>Sale #</th>
+                            <th>Customer</th>
+                            <th>Recorded By</th>
+                            <th class="text-center">Items</th>
+                            <th>Date</th>
+                            <th class="text-end">Total</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(sales)}">
+                            <td colspan="7" class="text-center text-muted py-4">
+                                No sales recorded yet. Click <strong>New Sale</strong> to create the first one.
+                            </td>
+                        </tr>
+                        <tr th:each="s : ${sales}">
+                            <td>
+                                <a th:href="@{/sales/{id}(id=${s.id})}" class="fw-semibold text-decoration-none">
+                                    #<span th:text="${s.id}">1</span>
+                                </a>
+                            </td>
+                            <td th:text="${s.customerName}">Customer</td>
+                            <td class="small text-muted" th:text="${s.user.fullName}">Employee</td>
+                            <td class="text-center">
+                                <span class="badge bg-light text-dark border"
+                                      th:text="${#lists.size(s.items)}">0</span>
+                            </td>
+                            <td class="small text-muted"
+                                th:text="${#temporals.format(s.createdAt, 'yyyy-MM-dd HH:mm')}">Date</td>
+                            <td class="text-end fw-semibold">
+                                $<span th:text="${#numbers.formatDecimal(s.totalAmount, 1, 2)}">0.00</span>
+                            </td>
+                            <td class="text-end">
+                                <a th:href="@{/sales/{id}(id=${s.id})}" class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-receipt me-1"></i> Receipt
+                                </a>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>
